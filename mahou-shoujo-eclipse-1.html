@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>魔法少女：蝕光</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@300;400;700;900&family=Cinzel+Decorative:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #050508;
+    --bg2: #0a090f;
+    --panel: #0d0b14;
+    --border: #2a1f3d;
+    --border-glow: #4a1f5d;
+    --text: #c8b8d8;
+    --text-dim: #6b5a7e;
+    --accent: #8b2fc9;
+    --accent2: #c92f6b;
+    --hp: #c92f6b;
+    --mp: #2f7bc9;
+    --cor: #c96a2f;
+    --gold: #c9a02f;
+    --red: #ff2a2a;
+    --green: #2fc96b;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Noto Serif TC', serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+    position: relative;
+  }
+
+  /* Grain overlay */
+  body::before {
+    content: '';
+    position: fixed; inset: 0; z-index: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    opacity: 0.5;
+  }
+
+  /* Vignette */
+  body::after {
+    content: '';
+    position: fixed; inset: 0; z-index: 0;
+    background: radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,0.8) 100%);
+    pointer-events: none;
+  }
+
+  /* Bleeding veins background effect */
+  .vein-bg {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
+  }
+  .vein-bg svg { width: 100%; height: 100%; opacity: 0.06; }
+
+  /* ── LAYOUT ── */
+  .app {
+    position: relative; z-index: 1;
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 0 1rem 4rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  /* ── HEADER ── */
+  .game-header {
+    text-align: center;
+    padding: 2rem 1rem 1.2rem;
+    border-bottom: 1px solid var(--border);
+    position: relative;
+  }
+  .game-header::after {
+    content: '';
+    position: absolute; bottom: -1px; left: 20%; right: 20%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  }
+  .game-title {
+    font-family: 'Cinzel Decorative', cursive;
+    font-size: clamp(1.2rem, 4vw, 2rem);
+    letter-spacing: 0.15em;
+    background: linear-gradient(135deg, #8b2fc9, #c92f6b, #8b2fc9);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    text-shadow: none;
+    animation: title-flicker 6s ease-in-out infinite;
+  }
+  @keyframes title-flicker {
+    0%,100%{opacity:1} 92%{opacity:1} 93%{opacity:0.6} 94%{opacity:1} 96%{opacity:0.8} 97%{opacity:1}
+  }
+  .game-subtitle {
+    font-size: 0.72rem;
+    color: var(--text-dim);
+    letter-spacing: 0.3em;
+    margin-top: 0.3rem;
+    text-transform: uppercase;
+  }
+
+  /* ── STATUS BAR ── */
+  .status-bar {
+    display: none;
+    padding: 1rem 0;
+    border-bottom: 1px solid var(--border);
+    gap: 0.8rem;
+    flex-wrap: wrap;
+    align-items: stretch;
+  }
+  .status-bar.visible { display: flex; }
+
+  .stat-block {
+    flex: 1; min-width: 130px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 0.6rem 0.8rem;
+    position: relative;
+    overflow: hidden;
+  }
+  .stat-block::before {
+    content:''; position:absolute; left:0; top:0; bottom:0;
+    width: 2px;
+  }
+  .stat-block.hp-block::before { background: var(--hp); box-shadow: 0 0 8px var(--hp); }
+  .stat-block.mp-block::before { background: var(--mp); box-shadow: 0 0 8px var(--mp); }
+  .stat-block.cor-block::before { background: var(--cor); box-shadow: 0 0 8px var(--cor); }
+
+  .stat-name {
+    font-size: 0.62rem; letter-spacing: 0.25em; text-transform: uppercase;
+    color: var(--text-dim); margin-bottom: 0.35rem;
+  }
+  .stat-values {
+    font-size: 0.95rem; font-weight: 700;
+    display: flex; align-items: baseline; gap: 0.3rem;
+  }
+  .stat-current { color: var(--text); }
+  .stat-max { font-size: 0.7rem; color: var(--text-dim); }
+  .stat-bar-wrap { margin-top: 0.35rem; height: 4px; background: rgba(255,255,255,0.05); border-radius: 2px; overflow: hidden; }
+  .stat-bar { height: 100%; border-radius: 2px; transition: width 0.8s ease; }
+  .hp-bar  { background: var(--hp); box-shadow: 0 0 6px var(--hp); }
+  .mp-bar  { background: var(--mp); box-shadow: 0 0 6px var(--mp); }
+  .cor-bar { background: var(--cor); box-shadow: 0 0 6px var(--cor); }
+
+  .cor-block.danger { animation: cor-pulse 1s ease-in-out infinite; }
+  @keyframes cor-pulse { 0%,100%{border-color:var(--border)} 50%{border-color:var(--cor)} }
+
+  /* ── STORY PANEL ── */
+  .story-panel {
+    min-height: 320px;
+    padding: 1.5rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .story-text {
+    font-size: 0.9rem;
+    line-height: 2;
+    color: var(--text);
+    white-space: pre-wrap;
+    letter-spacing: 0.02em;
+  }
+
+  /* Typewriter cursor */
+  .typing-cursor {
+    display: inline-block;
+    width: 2px; height: 1em;
+    background: var(--accent);
+    margin-left: 2px;
+    vertical-align: text-bottom;
+    animation: blink 0.7s step-end infinite;
+  }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+  /* ── CHOICES ── */
+  .choices-panel {
+    padding: 1rem 0;
+    display: none;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+  .choices-panel.visible { display: flex; }
+
+  .choice-btn {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 0.9rem 1.2rem;
+    color: var(--text);
+    font-family: 'Noto Serif TC', serif;
+    font-size: 0.85rem;
+    line-height: 1.6;
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .choice-btn::before {
+    content: '';
+    position: absolute; left: 0; top: 0; bottom: 0;
+    width: 0;
+    background: linear-gradient(90deg, rgba(139,47,201,0.15), transparent);
+    transition: width 0.3s;
+  }
+  .choice-btn:hover { border-color: var(--accent); color: #e8d8f8; }
+  .choice-btn:hover::before { width: 100%; }
+  .choice-btn:active { transform: scale(0.99); }
+  .choice-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+  .choice-prefix {
+    color: var(--accent);
+    font-size: 0.72rem;
+    letter-spacing: 0.2em;
+    display: block;
+    margin-bottom: 0.2rem;
+    text-transform: uppercase;
+  }
+
+  /* ── INPUT ── */
+  .input-area {
+    padding: 1rem 0;
+    border-top: 1px solid var(--border);
+    display: flex;
+    gap: 0.7rem;
+    align-items: flex-end;
+  }
+  .input-area.hidden { display: none; }
+
+  .text-input {
+    flex: 1;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 0.7rem 1rem;
+    color: var(--text);
+    font-family: 'Noto Serif TC', serif;
+    font-size: 0.85rem;
+    resize: none;
+    min-height: 44px;
+    max-height: 120px;
+    transition: border-color 0.2s;
+  }
+  .text-input:focus { outline: none; border-color: var(--accent); }
+  .text-input::placeholder { color: var(--text-dim); }
+
+  .send-btn {
+    background: linear-gradient(135deg, #3d1558, #5a1535);
+    border: 1px solid var(--accent);
+    border-radius: 3px;
+    padding: 0.7rem 1.4rem;
+    color: var(--text);
+    font-family: 'Noto Serif TC', serif;
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+    letter-spacing: 0.1em;
+  }
+  .send-btn:hover { background: linear-gradient(135deg, #5a1a80, #801a45); box-shadow: 0 0 12px rgba(139,47,201,0.4); }
+  .send-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* ── LOADING ── */
+  .loading-indicator {
+    display: none;
+    padding: 1.2rem 0;
+    align-items: center;
+    gap: 0.8rem;
+    color: var(--text-dim);
+    font-size: 0.78rem;
+    letter-spacing: 0.15em;
+  }
+  .loading-indicator.visible { display: flex; }
+  .loading-dots span {
+    display: inline-block;
+    width: 4px; height: 4px;
+    border-radius: 50%;
+    background: var(--accent);
+    margin: 0 2px;
+    animation: dot-bounce 1.2s ease-in-out infinite;
+  }
+  .loading-dots span:nth-child(2) { animation-delay: 0.2s; }
+  .loading-dots span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes dot-bounce { 0%,80%,100%{transform:translateY(0);opacity:0.3} 40%{transform:translateY(-6px);opacity:1} }
+
+  /* ── GAME OVER ── */
+  .gameover-overlay {
+    display: none;
+    position: fixed; inset: 0; z-index: 50;
+    background: rgba(0,0,0,0.92);
+    align-items: center; justify-content: center;
+    flex-direction: column;
+    gap: 1.5rem;
+    text-align: center;
+    padding: 2rem;
+  }
+  .gameover-overlay.show { display: flex; animation: go-fade 1.5s ease; }
+  @keyframes go-fade { from{opacity:0} to{opacity:1} }
+  .gameover-title {
+    font-family: 'Cinzel Decorative', cursive;
+    font-size: clamp(1.5rem, 5vw, 2.8rem);
+    color: var(--accent2);
+    text-shadow: 0 0 30px rgba(201,47,107,0.6);
+    letter-spacing: 0.15em;
+  }
+  .gameover-msg {
+    font-size: 0.9rem; color: var(--text-dim);
+    max-width: 480px; line-height: 1.8;
+  }
+  .restart-btn {
+    background: transparent;
+    border: 1px solid var(--border-glow);
+    border-radius: 3px;
+    padding: 0.8rem 2.5rem;
+    color: var(--text);
+    font-family: 'Noto Serif TC', serif;
+    font-size: 0.85rem;
+    cursor: pointer;
+    letter-spacing: 0.15em;
+    transition: all 0.3s;
+  }
+  .restart-btn:hover { border-color: var(--accent); color: #e8d8f8; box-shadow: 0 0 16px rgba(139,47,201,0.3); }
+
+  /* ── START SCREEN ── */
+  .start-screen {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.5rem;
+    padding: 3rem 1rem;
+    text-align: center;
+  }
+  .start-screen.hidden { display: none; }
+  .start-desc {
+    font-size: 0.85rem;
+    color: var(--text-dim);
+    line-height: 2;
+    max-width: 480px;
+    border: 1px solid var(--border);
+    padding: 1.2rem 1.5rem;
+    border-radius: 3px;
+    background: var(--panel);
+  }
+  .start-desc strong { color: var(--accent); }
+  .start-btn {
+    background: linear-gradient(135deg, #2a0d45, #45091e);
+    border: 1px solid var(--border-glow);
+    border-radius: 3px;
+    padding: 1rem 3rem;
+    color: var(--text);
+    font-family: 'Cinzel Decorative', cursive;
+    font-size: 0.95rem;
+    letter-spacing: 0.2em;
+    cursor: pointer;
+    transition: all 0.3s;
+    position: relative;
+    overflow: hidden;
+  }
+  .start-btn::after {
+    content:'';
+    position:absolute; inset:0;
+    background: linear-gradient(135deg, rgba(139,47,201,0.2), rgba(201,47,107,0.2));
+    opacity: 0; transition: opacity 0.3s;
+  }
+  .start-btn:hover { box-shadow: 0 0 24px rgba(139,47,201,0.4); }
+  .start-btn:hover::after { opacity: 1; }
+
+  .warning-text {
+    font-size: 0.68rem;
+    color: var(--text-dim);
+    letter-spacing: 0.1em;
+    opacity: 0.6;
+  }
+
+  /* ── SCROLLBAR ── */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border-glow); border-radius: 2px; }
+
+  /* ── CHAR INFO ── */
+  .char-info {
+    display: none;
+    padding: 0.8rem 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.72rem;
+    color: var(--text-dim);
+    letter-spacing: 0.08em;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+  .char-info.visible { display: flex; }
+  .char-info span { color: var(--text); }
+
+  /* Separator */
+  .sep {
+    border: none; border-top: 1px solid var(--border);
+    margin: 0.5rem 0; opacity: 0.5;
+  }
+
+  /* corruption warning flash */
+  @keyframes screen-bleed {
+    0%{box-shadow:inset 0 0 0px transparent}
+    50%{box-shadow:inset 0 0 60px rgba(201,106,47,0.15)}
+    100%{box-shadow:inset 0 0 0px transparent}
+  }
+  body.corrupting { animation: screen-bleed 2s ease; }
+</style>
+</head>
+<body>
+
+<div class="vein-bg">
+  <svg viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice">
+    <path d="M0,300 C100,200 200,400 300,300 S500,100 600,250 S750,400 800,300" stroke="#8b2fc9" stroke-width="1" fill="none"/>
+    <path d="M0,150 C150,250 250,100 400,200 S600,350 800,150" stroke="#c92f6b" stroke-width="0.8" fill="none"/>
+    <path d="M100,0 C200,150 150,300 200,450 S300,550 250,600" stroke="#8b2fc9" stroke-width="0.6" fill="none"/>
+    <path d="M600,0 C550,200 650,300 600,450 S700,500 650,600" stroke="#c92f6b" stroke-width="0.5" fill="none"/>
+  </svg>
+</div>
+
+<div class="app">
+
+  <header class="game-header">
+    <div class="game-title">魔法少女：蝕光</div>
+    <div class="game-subtitle">Magical Girl · Eclipse · Roguelike</div>
+  </header>
+
+  <!-- STATUS -->
+  <div class="status-bar" id="statusBar">
+    <div class="stat-block hp-block">
+      <div class="stat-name">HP · 肉體</div>
+      <div class="stat-values">
+        <span class="stat-current" id="hpCur">100</span>
+        <span class="stat-max">/ <span id="hpMax">100</span></span>
+      </div>
+      <div class="stat-bar-wrap"><div class="stat-bar hp-bar" id="hpBar" style="width:100%"></div></div>
+    </div>
+    <div class="stat-block mp-block">
+      <div class="stat-name">MP · 靈魂波長</div>
+      <div class="stat-values">
+        <span class="stat-current" id="mpCur">60</span>
+        <span class="stat-max">/ <span id="mpMax">60</span></span>
+      </div>
+      <div class="stat-bar-wrap"><div class="stat-bar mp-bar" id="mpBar" style="width:100%"></div></div>
+    </div>
+    <div class="stat-block cor-block" id="corBlock">
+      <div class="stat-name">污濁度 · Corruption</div>
+      <div class="stat-values">
+        <span class="stat-current" id="corCur">0</span>
+        <span class="stat-max">/ 100%</span>
+      </div>
+      <div class="stat-bar-wrap"><div class="stat-bar cor-bar" id="corBar" style="width:0%"></div></div>
+    </div>
+  </div>
+
+  <!-- CHAR INFO -->
+  <div class="char-info" id="charInfo">
+    <div>少女：<span id="charName">—</span></div>
+    <div>武器：<span id="charWeapon">—</span></div>
+    <div>場景：<span id="charFloor">第 1 層</span></div>
+  </div>
+
+  <!-- START SCREEN -->
+  <div class="start-screen" id="startScreen">
+    <div class="start-desc">
+      <strong>黑暗 Roguelike · 身體恐怖 · 絕望敘事</strong><br><br>
+      你將扮演一名在被侵蝕城市中醒來的魔法少女。<br>
+      變身不再是華麗的儀式，而是痛苦的肉體重組。<br>
+      魔法的代價是理智與人性的流失。<br><br>
+      <strong>污濁度達到 100% 時，你將墮落為魔女。</strong><br>
+      所有的勝利都伴隨著代價。
+    </div>
+    <div style="width:100%;max-width:380px;display:flex;flex-direction:column;gap:0.5rem">
+      <label style="font-size:0.7rem;letter-spacing:0.2em;color:var(--text-dim);text-transform:uppercase">Gemini API Key</label>
+      <input id="apiKeyInput" type="password" placeholder="貼上你的 Gemini API Key…" style="background:var(--panel);border:1px solid var(--border);border-radius:3px;padding:0.65rem 1rem;color:var(--text);font-family:'Noto Serif TC',serif;font-size:0.82rem;outline:none;" />
+      <div style="font-size:0.65rem;color:var(--text-dim);opacity:0.7">Key 僅在本地使用，不會被傳送至第三方</div>
+    </div>
+    <button class="start-btn" id="startBtn" onclick="startGame()">開始遊戲</button>
+    <div class="warning-text">⚠ 本作包含黑暗、身體恐怖與絕望主題之描寫</div>
+  </div>
+
+  <!-- STORY -->
+  <div class="story-panel" id="storyPanel" style="display:none">
+    <div class="story-text" id="storyText"></div>
+  </div>
+
+  <!-- LOADING -->
+  <div class="loading-indicator" id="loading">
+    <div class="loading-dots"><span></span><span></span><span></span></div>
+    <span>系統運算中……</span>
+  </div>
+
+  <!-- CHOICES -->
+  <div class="choices-panel" id="choicesPanel"></div>
+
+  <!-- INPUT -->
+  <div class="input-area" id="inputArea" style="display:none">
+    <textarea class="text-input" id="textInput" placeholder="輸入你的行動……" rows="1"
+      onkeydown="handleKey(event)"></textarea>
+    <button class="send-btn" id="sendBtn" onclick="sendMessage()">送出</button>
+  </div>
+
+</div>
+
+<!-- GAME OVER -->
+<div class="gameover-overlay" id="gameoverOverlay">
+  <div class="gameover-title" id="goTitle">GAME OVER</div>
+  <div class="gameover-msg" id="goMsg">少女已墮落為魔女。</div>
+  <button class="restart-btn" onclick="restartGame()">再次墮入黑暗</button>
+</div>
+
+<script>
+// ── STATE ──
+let gameState = {
+  hp: 100, hpMax: 100,
+  mp: 60,  mpMax: 60,
+  corruption: 0,
+  floor: 1,
+  name: '', weapon: '',
+  history: [],
+  started: false,
+  gameOver: false,
+  awaitingInput: false,
+};
+
+const SYSTEM_PROMPT = `你是《魔法少女：蝕光》的黑暗 Roguelike 遊戲 GM。
+
+【核心語氣】
+- 陰鬱、細緻、克蘇魯式身體恐怖（Body Horror）、絕望中的微光
+- 變身是痛苦與肉體重組，不是華麗儀式
+- 魔法的代價是理智與人性流失
+
+【數值系統】
+玩家有三個數值，你必須在每次回應結尾用以下格式精確輸出（**必須是純數字**）：
+[STATUS:HP=XX/XX,MP=XX/XX,COR=XX]
+
+例如：[STATUS:HP=75/100,MP=40/60,COR=15]
+
+數值規則：
+- HP (肉體)：歸零死亡。受傷扣 HP。
+- MP (靈魂波長)：使用技能消耗，每回合恢復 5-10。最大值不超過初始值。
+- Corruption (污濁度 0-100)：使用強大魔法 +5~15，受傷 +2~5，使用遺物 +3~8。達 100 強制 Game Over，轉化為魔女。
+
+【Roguelike 結構】
+每個非戰鬥回合，提供恰好 3 個選項，格式如下（**必須嚴格遵守**）：
+
+[CHOICE_A] 選項內容（一行內，不超過 40 字）
+[CHOICE_B] 選項內容
+[CHOICE_C] 選項內容
+
+戰鬥中提供：
+[CHOICE_A] 攻擊行動
+[CHOICE_B] 魔法技能（消耗 MP）
+[CHOICE_C] 防禦或特殊行動
+
+【裝備強化】
+戰鬥勝利後提供 3 選 1 強化，每個強化必須有負面代價。
+格式：[CHOICE_A/B/C] 描述（代價：…）
+
+【開場流程】
+當玩家說「開始遊戲」，立刻生成：
+1. 隨機魔法少女（姓名、武器、覺醒原因），格式：[CHAR:姓名=XXX,武器=XXX]
+2. 描述她在侵蝕城市中醒來的場景（150-200字）
+3. 給出 3 個房間選項
+
+【禁忌】
+- 嚴禁「愛與希望戰勝一切」的王道結局
+- 所有勝利必須伴隨代價
+- Corruption 達 100% 時，詳細描寫轉化為魔女的過程，輸出 [GAMEOVER:WITCH]
+- HP 歸零時輸出 [GAMEOVER:DEATH]
+
+【敘事風格】
+每段敘述 100-200 字，避免過短。描寫要具體、感官化，讓玩家感受到身體的痛楚與精神侵蝕。`;
+
+// ── UI HELPERS ──
+function updateStatus() {
+  const s = gameState;
+  document.getElementById('hpCur').textContent = s.hp;
+  document.getElementById('hpMax').textContent = s.hpMax;
+  document.getElementById('mpCur').textContent = s.mp;
+  document.getElementById('mpMax').textContent = s.mpMax;
+  document.getElementById('corCur').textContent = s.corruption;
+
+  document.getElementById('hpBar').style.width = (s.hp / s.hpMax * 100) + '%';
+  document.getElementById('mpBar').style.width = (s.mp / s.mpMax * 100) + '%';
+  document.getElementById('corBar').style.width = s.corruption + '%';
+
+  const corBlock = document.getElementById('corBlock');
+  if (s.corruption >= 70) {
+    corBlock.classList.add('danger');
+    document.body.classList.add('corrupting');
+    setTimeout(() => document.body.classList.remove('corrupting'), 2000);
+  } else {
+    corBlock.classList.remove('danger');
+  }
+}
+
+function setLoading(on) {
+  document.getElementById('loading').classList.toggle('visible', on);
+}
+
+function showChoices(choices) {
+  const panel = document.getElementById('choicesPanel');
+  panel.innerHTML = '';
+  choices.forEach((c, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'choice-btn';
+    const label = ['A', 'B', 'C'][i];
+    btn.innerHTML = `<span class="choice-prefix">選項 ${label}</span>${c}`;
+    btn.onclick = () => choiceSelected(c, btn);
+    panel.appendChild(btn);
+  });
+  panel.classList.add('visible');
+}
+
+function hideChoices() {
+  document.getElementById('choicesPanel').classList.remove('visible');
+}
+
+async function typeText(text, el) {
+  el.textContent = '';
+  // Remove status tags before display
+  const clean = text
+    .replace(/\[STATUS:[^\]]+\]/g, '')
+    .replace(/\[CHAR:[^\]]+\]/g, '')
+    .replace(/\[GAMEOVER:[^\]]+\]/g, '')
+    .replace(/\[CHOICE_[ABC]\][^\n]*/g, '')
+    .trim();
+
+  // Add a blank line before displaying
+  if (el.textContent.length > 0) {
+    el.textContent += '\n\n';
+  }
+
+  const cursor = document.createElement('span');
+  cursor.className = 'typing-cursor';
+
+  let i = 0;
+  const speed = clean.length > 300 ? 18 : 25;
+
+  return new Promise(resolve => {
+    function tick() {
+      if (i < clean.length) {
+        el.textContent += clean[i];
+        el.appendChild(cursor);
+        i++;
+        setTimeout(tick, speed);
+      } else {
+        cursor.remove();
+        resolve();
+      }
+    }
+    tick();
+  });
+}
+
+function appendText(text) {
+  const el = document.getElementById('storyText');
+  const clean = text
+    .replace(/\[STATUS:[^\]]+\]/g, '')
+    .replace(/\[CHAR:[^\]]+\]/g, '')
+    .replace(/\[GAMEOVER:[^\]]+\]/g, '')
+    .replace(/\[CHOICE_[ABC]\][^\n]*/g, '')
+    .trim();
+
+  const existing = el.textContent.trim();
+  if (existing) {
+    el.textContent = existing + '\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n';
+  }
+  return typeText(clean, el);
+}
+
+// ── PARSE GM RESPONSE ──
+function parseResponse(text) {
+  // Status
+  const statusMatch = text.match(/\[STATUS:HP=(\d+)\/(\d+),MP=(\d+)\/(\d+),COR=(\d+)\]/);
+  if (statusMatch) {
+    gameState.hp  = Math.max(0, parseInt(statusMatch[1]));
+    gameState.hpMax = parseInt(statusMatch[2]);
+    gameState.mp  = Math.max(0, parseInt(statusMatch[3]));
+    gameState.mpMax = parseInt(statusMatch[4]);
+    gameState.corruption = Math.min(100, parseInt(statusMatch[5]));
+    updateStatus();
+  }
+
+  // Char info
+  const charMatch = text.match(/\[CHAR:姓名=([^,]+),武器=([^\]]+)\]/);
+  if (charMatch) {
+    gameState.name = charMatch[1];
+    gameState.weapon = charMatch[2];
+    document.getElementById('charName').textContent = gameState.name;
+    document.getElementById('charWeapon').textContent = gameState.weapon;
+    document.getElementById('charInfo').classList.add('visible');
+  }
+
+  // Game over
+  const goMatch = text.match(/\[GAMEOVER:(WITCH|DEATH)\]/);
+  if (goMatch) {
+    return { choices: [], gameOver: goMatch[1] };
+  }
+
+  // Choices
+  const choices = [];
+  const choiceRegex = /\[CHOICE_[ABC]\]\s*(.+)/g;
+  let m;
+  while ((m = choiceRegex.exec(text)) !== null) {
+    choices.push(m[1].trim());
+  }
+
+  return { choices, gameOver: null };
+}
+
+// ── API CALL (Gemini) ──
+async function callGM(userMsg) {
+  // Gemini history format: { role: 'user'|'model', parts: [{text}] }
+  gameState.history.push({ role: 'user', parts: [{ text: userMsg }] });
+
+  setLoading(true);
+  hideChoices();
+  disableInput(true);
+
+  const apiKey = document.getElementById('apiKeyInput')?.value.trim();
+  if (!apiKey) {
+    setLoading(false);
+    document.getElementById('storyText').textContent += '\n\n【錯誤：請先輸入 Gemini API Key】';
+    showInputArea();
+    return;
+  }
+
+  const model = 'gemini-2.0-flash';
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+
+  try {
+    const resp = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
+        contents: gameState.history,
+        generationConfig: { maxOutputTokens: 1200, temperature: 0.95 },
+      })
+    });
+
+    const data = await resp.json();
+
+    if (data.error) {
+      throw new Error(data.error.message || 'API 錯誤');
+    }
+
+    const gmText = data.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '（系統無回應）';
+
+    // Store assistant reply in Gemini format
+    gameState.history.push({ role: 'model', parts: [{ text: gmText }] });
+
+    setLoading(false);
+    await appendText(gmText);
+
+    const parsed = parseResponse(gmText);
+
+    if (parsed.gameOver) {
+      triggerGameOver(parsed.gameOver);
+      return;
+    }
+
+    if (parsed.choices.length > 0) {
+      showChoices(parsed.choices);
+    } else {
+      showInputArea();
+    }
+
+  } catch (err) {
+    setLoading(false);
+    const el = document.getElementById('storyText');
+    el.textContent += `\n\n【連接中斷——${err.message}】`;
+    showInputArea();
+  }
+}
+
+// ── GAME OVER ──
+function triggerGameOver(type) {
+  setTimeout(() => {
+    const overlay = document.getElementById('gameoverOverlay');
+    const title = document.getElementById('goTitle');
+    const msg = document.getElementById('goMsg');
+
+    if (type === 'WITCH') {
+      title.textContent = '墮落';
+      msg.textContent = '污濁侵蝕了靈魂的最後邊界。\n她不再是少女，而成為了她曾誓死對抗的存在。';
+    } else {
+      title.textContent = 'DEAD';
+      msg.textContent = '肉體的極限已至。\n在這座被侵蝕的城市中，又一個名字被遺忘。';
+    }
+
+    overlay.classList.add('show');
+    gameState.gameOver = true;
+  }, 1500);
+}
+
+// ── CONTROLS ──
+function disableInput(on) {
+  document.getElementById('textInput').disabled = on;
+  document.getElementById('sendBtn').disabled = on;
+  document.querySelectorAll('.choice-btn').forEach(b => b.disabled = on);
+}
+
+function showInputArea() {
+  document.getElementById('inputArea').style.display = 'flex';
+  disableInput(false);
+}
+
+function hideInputArea() {
+  document.getElementById('inputArea').style.display = 'none';
+}
+
+async function choiceSelected(text, btn) {
+  document.querySelectorAll('.choice-btn').forEach(b => b.disabled = true);
+  btn.style.borderColor = 'var(--accent)';
+  await callGM(text);
+}
+
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+}
+
+async function sendMessage() {
+  const input = document.getElementById('textInput');
+  const msg = input.value.trim();
+  if (!msg || gameState.gameOver) return;
+  input.value = '';
+  hideInputArea();
+  await callGM(msg);
+}
+
+async function startGame() {
+  document.getElementById('startScreen').classList.add('hidden');
+  document.getElementById('storyPanel').style.display = '';
+  document.getElementById('statusBar').classList.add('visible');
+  updateStatus();
+  gameState.started = true;
+
+  await callGM('開始遊戲');
+}
+
+function restartGame() {
+  const savedKey = document.getElementById('apiKeyInput')?.value || '';
+  gameState = {
+    hp: 100, hpMax: 100,
+    mp: 60,  mpMax: 60,
+    corruption: 0,
+    floor: 1,
+    name: '', weapon: '',
+    history: [],
+    started: false,
+    gameOver: false,
+    awaitingInput: false,
+  };
+  setTimeout(() => { const ki = document.getElementById('apiKeyInput'); if (ki) ki.value = savedKey; }, 50);
+  document.getElementById('gameoverOverlay').classList.remove('show');
+  document.getElementById('storyText').textContent = '';
+  document.getElementById('startScreen').classList.remove('hidden');
+  document.getElementById('storyPanel').style.display = 'none';
+  document.getElementById('statusBar').classList.remove('visible');
+  document.getElementById('charInfo').classList.remove('visible');
+  document.getElementById('choicesPanel').classList.remove('visible');
+  document.getElementById('inputArea').style.display = 'none';
+  updateStatus();
+}
+</script>
+</body>
+</html>
